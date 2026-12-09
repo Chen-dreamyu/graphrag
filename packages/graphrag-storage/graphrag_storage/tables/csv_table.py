@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import inspect
 import os
@@ -13,8 +14,6 @@ import sys
 import tempfile
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
-
-import aiofiles
 
 from graphrag_storage.file_storage import FileStorage
 from graphrag_storage.tables.table import RowTransformer, Table
@@ -114,14 +113,12 @@ class CSVTable(Table):
         """Return the number of rows in the table."""
         if isinstance(self._storage, FileStorage):
             file_path = self._storage.get_path(self._file_key)
-            count = 0
-            async with aiofiles.open(file_path, "rb") as f:
-                while True:
-                    chunk = await f.read(65536)
-                    if not chunk:
-                        break
-                    count += chunk.count(b"\n")
-            return count - 1
+
+            def count_rows() -> int:
+                with Path.open(file_path, "r", encoding=self._encoding) as f:
+                    return sum(1 for _ in csv.DictReader(f))
+
+            return await asyncio.to_thread(count_rows)
         return 0
 
     async def has(self, row_id: str) -> bool:

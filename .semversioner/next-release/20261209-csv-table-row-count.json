@@ -1,0 +1,4 @@
+{
+  "type": "patch",
+  "description": "Count CSV table records correctly when fields contain newlines or the final record has no trailing newline."
+}

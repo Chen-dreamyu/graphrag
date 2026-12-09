@@ -32,6 +32,32 @@ def _write_seed_csv(path: Path, rows: list[dict[str, Any]]) -> None:
         writer.writerows(rows)
 
 
+@pytest.mark.parametrize(
+    ("contents", "expected"),
+    [
+        ("id,text\n1,hello\n", 1),
+        ('id,text\n1,"hello\nworld"\n2,bye\n', 2),
+        ("id,text\n1,hello", 1),
+        ("id,text\n\n1,hello\n", 1),
+        ("id,text\n", 0),
+        ("", 0),
+    ],
+)
+async def test_length_counts_csv_records(tmp_path: Path, contents: str, expected: int):
+    """The row count agrees with iteration, including quoted newlines and blank rows."""
+    (tmp_path / "data.csv").write_text(contents, encoding="utf-8", newline="")
+    table = CSVTable(FileStorage(base_dir=str(tmp_path)), "data")
+    assert await table.length() == expected
+    assert len([row async for row in table]) == expected
+
+
+async def test_length_respects_table_encoding(tmp_path: Path):
+    (tmp_path / "data.csv").write_text('id,text\n1,"hello\nworld"', encoding="utf-16")
+    table = CSVTable(FileStorage(base_dir=str(tmp_path)), "data", encoding="utf-16")
+    assert await table.length() == 1
+    assert len([row async for row in table]) == 1
+
+
 class TestCSVTableTruncateWrite:
     """Verify the temp-file write strategy when truncate=True."""
 
